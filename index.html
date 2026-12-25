@@ -57,7 +57,7 @@
 </div>
 <script>
 const $ = id => document.getElementById(id);
-const STEP = 10, MIN = 10, MAX = 1800, WARN = 10, CRIT = 5;
+const STEP = 10, MIN = 10, MAX = 1800, FIRST = 30, WARN = 15, CRIT = 5;
 
 let duration = 60;
 try {
@@ -96,6 +96,7 @@ function signal(sec) {
   if (sec === 0) { beep(440, 0.25); beep(440, 0.25, 0.35); beep(330, 0.9, 0.7); navigator.vibrate?.([250, 100, 250, 100, 700]); }
   else if (sec <= CRIT) beep(880 + (CRIT - sec) * 80, 0.12);
   else if (sec === WARN) { beep(660); beep(660, 0.15, 0.25); }
+  else if (sec === FIRST) beep(660);
 }
 
 /* --- Näyttö päällä pelin ajan --- */
