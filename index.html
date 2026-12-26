@@ -29,8 +29,13 @@
   #main.warn { background: #a85a00; }
   #main.crit, #main.done { background: #b3261e; }
   #main.paused { background: #46534e; }
+  #dial { --s: min(88vw, 62vh); position: relative; width: var(--s); height: var(--s); display: grid; place-items: center; }
+  #dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  #dial circle { fill: none; stroke-width: 6; }
+  #track { stroke: #fff; opacity: .2; }
+  #ring { stroke: #fff; stroke-dasharray: 100 100; }
   #time {
-    font-size: min(34vw, 48vh); font-weight: 800; line-height: 1;
+    font-size: calc(var(--s) * .23); font-weight: 800; line-height: 1;
     font-variant-numeric: tabular-nums;
   }
   #hint { font-size: clamp(1.1rem, 5vw, 2rem); margin-top: .5em; }
@@ -48,7 +53,7 @@
 </style>
 </head>
 <body>
-<button id="main"><span id="time"></span><span id="hint"></span></button>
+<button id="main"><span id="dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle id="track" cx="50" cy="50" r="46"/><circle id="ring" cx="50" cy="50" r="46" pathLength="100"/></svg><span id="time"></span></span><span id="hint"></span></button>
 <div id="bar">
   <button id="minus" aria-label="Vähennä vuoron aikaa 10 sekuntia">−10 s</button>
   <div id="set"><small>Vuoron aika</small><span id="dur"></span></div>
@@ -67,6 +72,7 @@ try {
 
 let state = 'idle';            // idle | running | paused | done
 let left = duration * 1000;    // ms jäljellä
+let total = left;              // käynnissä olevan vuoron koko pituus, ms
 let endAt = 0;
 let lastSec = null;
 
@@ -78,11 +84,11 @@ function unlockAudio() {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state !== 'running') ctx.resume();
 }
-function beep(freq, len = 0.15, delay = 0) {
+function beep(freq, len = 0.15, delay = 0, type = 'square') {
   if (!ctx) return;
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator(), gain = ctx.createGain();
-  osc.type = 'square';
+  osc.type = type;
   osc.frequency.value = freq;
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
@@ -91,6 +97,11 @@ function beep(freq, len = 0.15, delay = 0) {
   osc.connect(gain).connect(ctx.destination);
   osc.start(t);
   osc.stop(t + len);
+}
+// Vuoro vaihtui: pehmeä kaksisävelinen pling, erottuu varoituspiippauksista
+function ping() {
+  beep(1047, 0.12, 0, 'sine');
+  beep(1568, 0.3, 0.1, 'sine');
 }
 function signal(sec) {
   if (sec === 0) { beep(440, 0.25); beep(440, 0.25, 0.35); beep(330, 0.9, 0.7); navigator.vibrate?.([250, 100, 250, 100, 700]); }
@@ -115,7 +126,8 @@ const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 function startTurn() {
   unlockAudio();
   keepAwake();
-  left = duration * 1000;
+  ping();
+  total = left = duration * 1000;
   endAt = performance.now() + left;
   lastSec = duration;
   state = 'running';
@@ -136,12 +148,13 @@ function togglePause() {
 function changeDuration(d) {
   duration = Math.min(MAX, Math.max(MIN, duration + d));
   try { localStorage.setItem('peliajastin-kesto', duration); } catch {}
-  if (state === 'idle') left = duration * 1000;
+  if (state === 'idle') total = left = duration * 1000;
   render();
 }
 function tick() {
   if (state !== 'running') return;
   left = Math.max(0, endAt - performance.now());
+  drawRing();
   const sec = Math.ceil(left / 1000);
   if (sec !== lastSec) {
     lastSec = sec;
@@ -150,7 +163,11 @@ function tick() {
     render();
   }
 }
+function drawRing() {
+  $('ring').style.strokeDashoffset = 100 * (1 - left / total);
+}
 function render() {
+  drawRing();
   const sec = Math.ceil(left / 1000);
   $('time').textContent = fmt(sec);
   $('dur').textContent = fmt(duration);
