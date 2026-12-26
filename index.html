@@ -84,11 +84,11 @@ function unlockAudio() {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state !== 'running') ctx.resume();
 }
-function beep(freq, len = 0.15, delay = 0, type = 'square') {
+function beep(freq, len = 0.15, delay = 0) {
   if (!ctx) return;
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator(), gain = ctx.createGain();
-  osc.type = type;
+  osc.type = 'square';
   osc.frequency.value = freq;
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
@@ -97,11 +97,6 @@ function beep(freq, len = 0.15, delay = 0, type = 'square') {
   osc.connect(gain).connect(ctx.destination);
   osc.start(t);
   osc.stop(t + len);
-}
-// Vuoro vaihtui: pehmeä kaksisävelinen pling, erottuu varoituspiippauksista
-function ping() {
-  beep(1047, 0.12, 0, 'sine');
-  beep(1568, 0.3, 0.1, 'sine');
 }
 function signal(sec) {
   if (sec === 0) { beep(440, 0.25); beep(440, 0.25, 0.35); beep(330, 0.9, 0.7); navigator.vibrate?.([250, 100, 250, 100, 700]); }
@@ -126,7 +121,6 @@ const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 function startTurn() {
   unlockAudio();
   keepAwake();
-  ping();
   total = left = duration * 1000;
   endAt = performance.now() + left;
   lastSec = duration;
